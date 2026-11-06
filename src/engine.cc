@@ -145,6 +145,8 @@ void Engine::startSearch(const Position &pos, TranspositionTable *tt, const GoLi
 	});
 }
 
+Engine::~Engine() { stopSearch(); }
+
 void Engine::stopSearch() {
 	searchStopRequested = true;
 	if (searchThread.joinable()) {

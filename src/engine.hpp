@@ -22,6 +22,8 @@ struct GoLimits {
 // single-threaded search engine
 class Engine {
    public:
+	~Engine();
+
 	void startSearch(const Position &pos, TranspositionTable *tt, const GoLimits &limits,
 	                 std::chrono::time_point<std::chrono::steady_clock> commandReceiveTime);
 	void stopSearch();
