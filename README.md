@@ -22,3 +22,21 @@ On this setup, knight-rider achieves about *340M leaf nodes/s* from the start po
 
 This project is licensed under the MIT License.
 
+
+## Regression checks
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure
+```
+
+Tests require Python 3 and fetch doctest during configuration. Use
+`-DBUILD_TESTING=OFF` for an engine-only build. The default suite runs quick perft,
+UCI lifecycle, and search checks; CI runs it in Release and Debug with UBSan.
+
+The existing deep perft cases remain opt-in:
+
+```sh
+./build/tests/correctness/perft --no-skip
+```

@@ -30,3 +30,8 @@ target_link_libraries(perft PRIVATE doctest::doctest Threads::Threads)
 if(NOT MSVC)
   target_compile_options(perft PRIVATE $<$<CONFIG:Release>:-O3>)
 endif()
+
+if(SANITIZE AND NOT MSVC)
+  target_compile_options(perft PRIVATE $<$<CONFIG:Debug>:-fsanitize=undefined>)
+  target_link_options(perft PRIVATE $<$<CONFIG:Debug>:-fsanitize=undefined>)
+endif()

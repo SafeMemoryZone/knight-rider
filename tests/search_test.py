@@ -58,6 +58,16 @@ class SearchTest(unittest.TestCase):
             previous_nodes = nodes
         self.assertEqual(lines[-1].split()[1], reports[-1][reports[-1].index("pv") + 1])
 
+    def test_terminal_positions(self):
+        for fen in ("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1",
+                    "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"):
+            with self.subTest(fen=fen):
+                self.assertEqual(self.search("fen " + fen, "depth 2")[-1], "bestmove 0000")
+
+    def test_searchmoves_restricts_result(self):
+        self.assertEqual(self.search("startpos", "depth 2 searchmoves e2e4")[-1],
+                         "bestmove e2e4")
+
     def test_mate_score(self):
         lines = self.search("fen 7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "depth 2")
         self.assertTrue(any("score mate 1 " in line for line in lines), lines)

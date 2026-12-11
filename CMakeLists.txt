@@ -11,7 +11,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-option(SANITIZE "ASan + UBSan in Debug" OFF)
+option(SANITIZE "UBSan in Debug" OFF)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.cc")
 add_executable(${PROJECT_NAME} ${SOURCES})
@@ -52,3 +52,17 @@ endif()
 
 message(STATUS "${PROJECT_NAME}: ${CMAKE_BUILD_TYPE}, ${CMAKE_CXX_COMPILER_ID}, LTO=${HAVE_LTO}")
 message("${SANITIZE}")
+
+include(CTest)
+if(BUILD_TESTING)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_subdirectory(tests/correctness)
+  add_test(NAME perft COMMAND perft)
+  foreach(suite lifecycle search)
+    add_test(NAME ${suite}
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/${suite}_test.py
+              $<TARGET_FILE:Knightrider>)
+  endforeach()
+  set_tests_properties(perft lifecycle search PROPERTIES TIMEOUT 30
+    ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")
+endif()
