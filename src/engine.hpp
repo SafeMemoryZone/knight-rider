@@ -27,6 +27,7 @@ class Engine {
 	void startSearch(const Position &pos, TranspositionTable *tt, const GoLimits &limits,
 	                 std::chrono::time_point<std::chrono::steady_clock> commandReceiveTime);
 	void stopSearch();
+	void ponderHit();
 	Move fetchBestMove();  // blocks and returns resulting best move
 
    private:
@@ -47,7 +48,9 @@ class Engine {
 	std::chrono::time_point<std::chrono::steady_clock> deadline;
 	std::thread searchThread;
 	std::atomic<bool> searchStopRequested;
-	bool hasDeadline;
+	std::atomic<bool> hasDeadline{false};
+	std::atomic<bool> pondering{false};
+	int64_t ponderBudgetMS = 0;
 };
 
 #endif  // SEARCH_HPP

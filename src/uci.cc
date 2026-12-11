@@ -88,10 +88,7 @@ void UciEngine::start(void) {
 			handleGoCmd();
 		}
 		else if (cmd == "ponderhit") {
-			// TODO: implement
-			if (isDebugMode) {
-				printSafe("info string 'ponderhit' not implemented yet");
-			}
+			engine.ponderHit();
 		}
 		else if (cmd == "stop") {
 			handleStopCmd();
@@ -391,7 +388,6 @@ void UciEngine::handleGoCmd(void) {
 void UciEngine::handleStopCmd(void) { engine.stopSearch(); }
 
 void UciEngine::handleSetoptionCmd(void) {
-    // FIX: resizing table while ongoing search causes UB
 
 	// setoption name <id> [value <x>]
 	tokenPos = 1;
@@ -436,8 +432,9 @@ void UciEngine::handleSetoptionCmd(void) {
 		try {
 			long long mib = std::stoll(value);
 			if (mib < 1) mib = 1;
-			if (mib > 131072) mib = 131072;
+			if (mib > 512) mib = 512;
 
+			engine.stopSearch();
 			tt.resize(static_cast<std::size_t>(mib));
 
 			if (isDebugMode) {
@@ -450,6 +447,7 @@ void UciEngine::handleSetoptionCmd(void) {
 		}
 	}
 	else if (lname == "clear hash") {
+		engine.stopSearch();
 		tt.clear();
 		if (isDebugMode) {
 			printSafe("info string TT cleared");

@@ -136,19 +136,34 @@ void Engine::startSearch(const Position &pos, TranspositionTable *tt, const GoLi
 	searchTt->newSearch();  // trigger a new search
 
 	const int64_t budget = computeTimeBudget(limits, pos.usColor);
-	hasDeadline = budget > 0;
+	GoLimits timedLimits = limits;
+	timedLimits.ponder = false;
+	ponderBudgetMS = computeTimeBudget(timedLimits, pos.usColor);
+	pondering = limits.ponder;
+	hasDeadline = !limits.ponder && budget > 0;
 	deadline = commandReceiveTime + std::chrono::milliseconds(budget);
 	searchStopRequested = false;
 	searchThread = std::thread([this, limits] {
 		this->rootNegamax(limits);
+		pondering.wait(true);
 		printSafe("bestmove ", bestMove.isNull() ? "0000" : bestMove.toLan());
 	});
+}
+
+void Engine::ponderHit() {
+	if (!pondering) return;
+	deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ponderBudgetMS);
+	hasDeadline = ponderBudgetMS > 0;
+	pondering = false;
+	pondering.notify_all();
 }
 
 Engine::~Engine() { stopSearch(); }
 
 void Engine::stopSearch() {
 	searchStopRequested = true;
+	pondering = false;
+	pondering.notify_all();
 	if (searchThread.joinable()) {
 		searchThread.join();
 	}
@@ -167,6 +182,8 @@ void Engine::rootNegamax(const GoLimits &limits) {
 	if (legalMoves.size() == 0) {
 		return;
 	}
+
+	bestMove = legalMoves[0];
 
 	// put tt entry in the front (if exists)
 	TTEntry entry;
