@@ -85,6 +85,22 @@ class SearchTest(unittest.TestCase):
         lines = self.search("fen 7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "depth 2")
         self.assertTrue(any("score mate 1 " in line for line in lines), lines)
 
+    def test_late_move_reductions_reach_depth_five_within_node_budget(self):
+        # Full-width search needs over 74,000 nodes for this position at depth five.
+        lines = self.search("startpos", "depth 5 nodes 50000")
+        self.assertIn("info depth 5 score cp 30 ", lines[-2])
+        self.assertEqual(lines[-1], "bestmove b1c3")
+
+    def test_deep_search_finds_quiet_mating_move(self):
+        lines = self.search("fen 7k/8/8/4K3/8/8/8/3Q4 w - - 0 1", "depth 5")
+        self.assertIn("info depth 5 score mate 3 ", lines[-2])
+        self.assertEqual(lines[-1], "bestmove e5f6")
+
+    def test_deep_search_preserves_mating_underpromotion(self):
+        lines = self.search("fen 7k/P7/6K1/8/8/8/8/8 w - - 0 1", "depth 5")
+        self.assertIn("info depth 5 score mate 1 ", lines[-2])
+        self.assertEqual(lines[-1], "bestmove a7a8r")
+
     def test_interrupted_iteration_reports_matching_pv_and_bound(self):
         position = ("fen r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/"
                     "PPPP1PPP/R1BQKB1R w KQkq - 4 4")

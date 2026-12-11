@@ -398,9 +398,23 @@ Score Engine::negamax(int depth, Score alpha, Score beta, bool &searchCancelledO
 		pickNext(legalMoves, moveScores, i);
 		const Move &move = legalMoves[i];
 
+		const bool reduce = depth >= 3 && i >= 3 && !legalMoves.inCheck() &&
+		                    move.getPromoPt() == PT_NULL && !move.getIsEp() &&
+		                    !move.getIsCastling() &&
+		                    !(move.getTo() & searchPos.occForColor[searchPos.oppColor]);
 		searchPos.makeMove(move);
 		bool childCancelled = false;
-		Score childScore = -negamax(depth - 1, -beta, -alpha, childCancelled);
+		Score childScore;
+		if (reduce && !gen.generateLegalMoves(true).inCheck()) {
+			childScore = -negamax(depth - 2, -alpha - 1, -alpha, childCancelled);
+			// A reduced search cannot establish an improvement without full-depth verification.
+			if (!childCancelled && childScore > alpha) {
+				childScore = -negamax(depth - 1, -beta, -alpha, childCancelled);
+			}
+		}
+		else {
+			childScore = -negamax(depth - 1, -beta, -alpha, childCancelled);
+		}
 		searchPos.undoMove();
 
 		if (childCancelled) {
