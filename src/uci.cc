@@ -105,6 +105,7 @@ void UciEngine::handleUciCmd(void) {
 	printSafe("id author Viliam Holly");
 	printSafe("option name Hash type spin default 10 min 1 max 512");
 	printSafe("option name Clear Hash type button");
+	printSafe("option name Ponder type check default false");
 	printSafe("uciok");
 }
 
@@ -444,6 +445,14 @@ void UciEngine::handleSetoptionCmd(void) {
 			if (isDebugMode) {
 				printSafe("info string setoption Hash: invalid value '", value, "'");
 			}
+		}
+	}
+	else if (lname == "ponder") {
+		if (value == "true" || value == "false") {
+			engine.setPonderEnabled(value == "true");
+		}
+		else if (isDebugMode) {
+			printSafe("info string setoption Ponder: expected true or false");
 		}
 	}
 	else if (lname == "clear hash") {

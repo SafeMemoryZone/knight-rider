@@ -28,6 +28,7 @@ class Engine {
 	                 std::chrono::time_point<std::chrono::steady_clock> commandReceiveTime);
 	void stopSearch();
 	void ponderHit();
+	void setPonderEnabled(bool enabled);
 	Move fetchBestMove();  // blocks and returns resulting best move
 
    private:
@@ -36,6 +37,7 @@ class Engine {
 	Score quiescence(Score alpha, Score beta, bool &searchCancelledOut);
 
 	Move bestMove;
+	bool ponderEnabled = false;
 
 	// current search state
 	Position searchPos;            // WARN: will be modified during search

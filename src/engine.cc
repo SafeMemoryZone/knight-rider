@@ -147,8 +147,26 @@ void Engine::startSearch(const Position &pos, TranspositionTable *tt, const GoLi
 	searchThread = std::thread([this, limits] {
 		this->rootNegamax(limits);
 		pondering.wait(true);
-		printSafe("bestmove ", bestMove.isNull() ? "0000" : bestMove.toLan());
+		Move reply;
+		if (ponderEnabled && !bestMove.isNull()) {
+			Position after = searchPos;
+			after.makeMove(bestMove);
+			TTEntry entry;
+			if (searchTt->probe(after.hash, entry)) {
+				MoveGenerator replies(&after);
+				for (const Move move : replies.generateLegalMoves()) {
+					if (move == entry.bestMove) { reply = move; break; }
+				}
+			}
+		}
+		printSafe("bestmove ", bestMove.isNull() ? "0000" : bestMove.toLan(),
+		          reply.isNull() ? "" : " ponder " + reply.toLan());
 	});
+}
+
+void Engine::setPonderEnabled(bool enabled) {
+	stopSearch();
+	ponderEnabled = enabled;
 }
 
 void Engine::ponderHit() {

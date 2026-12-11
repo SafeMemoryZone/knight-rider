@@ -8,14 +8,14 @@ import unittest
 
 
 class SearchTest(unittest.TestCase):
-    def search(self, position, limits):
+    def search(self, position, limits, options=""):
         with subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True) as proc:
             timer = threading.Timer(5, proc.kill)
             timer.start()
             try:
-                proc.stdin.write(f"position {position}\ngo {limits}\n")
+                proc.stdin.write(f"{options}position {position}\ngo {limits}\n")
                 proc.stdin.flush()
                 lines = []
                 for line in proc.stdout:
@@ -57,6 +57,19 @@ class SearchTest(unittest.TestCase):
             self.assertNotIn("illegal", replay.stdout)
             previous_nodes = nodes
         self.assertEqual(lines[-1].split()[1], reports[-1][reports[-1].index("pv") + 1])
+
+    def test_ponder_reply(self):
+        lines = self.search("startpos", "depth 3", "setoption name Ponder value true\n")
+        result = lines[-1].split()
+        self.assertEqual(len(result), 4)
+        self.assertEqual(result[2], "ponder")
+        pv = lines[-2].split(" pv ")[1].split()
+        self.assertEqual([result[1], result[3]], pv[:2])
+
+    def test_ponder_can_be_disabled(self):
+        lines = self.search("startpos", "depth 3", "setoption name Ponder value true\n"
+                            "setoption name Ponder value false\n")
+        self.assertEqual(len(lines[-1].split()), 2)
 
     def test_terminal_positions(self):
         for fen in ("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1",
