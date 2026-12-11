@@ -29,6 +29,56 @@ class LifecycleTest(unittest.TestCase):
         output = self.run_engine("position startpos\ngo infinite\nstop\n")
         self.assertEqual(output.count("bestmove "), 1)
 
+    def test_zero_nodes_has_legal_fallback(self):
+        output = self.run_engine("position startpos\ngo nodes 0\n")
+        self.assertRegex(output, r"bestmove (?:[a-h]2[a-h][34]|[bg]1[achf]3)")
+
+    def test_hash_changes_during_search(self):
+        output = self.run_engine(
+            "debug on\nposition startpos\ngo infinite\n"
+            "setoption name Hash value 513\ngo infinite\n"
+            "setoption name Clear Hash\nisready\n"
+        )
+        self.assertIn("TT resized to 512 MiB", output)
+        self.assertIn("TT cleared", output)
+        self.assertIn("readyok", output)
+        self.assertEqual(output.count("bestmove "), 2)
+
+    def test_ponder_waits_for_hit(self):
+        self.check_ponder("nodes 0", "ponderhit")
+
+    def test_ponder_hit_starts_clock(self):
+        self.check_ponder("movetime 80", "ponderhit")
+
+    def test_ponder_stop_releases_result(self):
+        self.check_ponder("nodes 0", "stop")
+
+    def check_ponder(self, limits, command):
+        import queue
+        import threading
+
+        with subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True) as proc:
+            lines = queue.Queue()
+            reader = threading.Thread(target=lambda: [lines.put(line) for line in proc.stdout])
+            reader.start()
+            try:
+                proc.stdin.write(f"position startpos\ngo ponder {limits}\nisready\n")
+                proc.stdin.flush()
+                self.assertEqual(lines.get(timeout=5).strip(), "readyok")
+                with self.assertRaises(queue.Empty):
+                    lines.get(timeout=0.1)
+                proc.stdin.write(command + "\n")
+                proc.stdin.flush()
+                self.assertRegex(lines.get(timeout=5), r"^bestmove (?!0000)")
+            finally:
+                proc.stdin.write("quit\n")
+                proc.stdin.flush()
+                proc.wait(timeout=5)
+                reader.join(timeout=5)
+            self.assertEqual(proc.returncode, 0)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
