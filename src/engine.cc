@@ -261,13 +261,15 @@ void Engine::rootNegamax(const GoLimits &limits) {
 			bestMove = bestMoveFound;
 		}
 
-		if (aborted) {
+		if (aborted && bestMoveFound.isNull()) {
 			break;
 		}
 
 		// only store TT_EXACT after a fully completed iteration
-		const Score storedScore = scoreToTT(bestChildScore, searchPos.ply);
-		searchTt->store(searchPos.hash, depth, storedScore, TT_EXACT, bestMoveFound);
+		if (!aborted) {
+			const Score storedScore = scoreToTT(bestChildScore, searchPos.ply);
+			searchTt->store(searchPos.hash, depth, storedScore, TT_EXACT, bestMoveFound);
+		}
 
 		Position pvPos = searchPos;
 		MoveGenerator pvGen(&pvPos);
@@ -282,7 +284,7 @@ void Engine::rootNegamax(const GoLimits &limits) {
 			if (!legal) break;
 			pv << ' ' << pvMove.toLan();
 			pvPos.makeMove(pvMove);
-			if (pvPos.isRepetition()) break;
+			if (pvPos.isRepetition() || pvPos.is50MoveDraw() || pvPos.isInsufficientMaterial()) break;
 			TTEntry pvEntry;
 			if (!searchTt->probe(pvPos.hash, pvEntry)) break;
 			pvMove = pvEntry.bestMove;
@@ -296,7 +298,10 @@ void Engine::rootNegamax(const GoLimits &limits) {
 		                          : -(-MATED_SCORE + bestChildScore + 1) / 2)
 		    : bestChildScore;
 		printSafe("info depth ", depth, " score ", mate ? "mate " : "cp ", reportedScore,
+		          aborted ? " lowerbound" : "",
 		          " nodes ", nodesSearched, " time ", elapsed, " nps ", nps, " pv", pv.str());
+
+		if (aborted) break;
 
 		// simple move ordering
 		std::stable_sort(childScores.begin(), childScores.end(),

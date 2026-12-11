@@ -85,6 +85,21 @@ class SearchTest(unittest.TestCase):
         lines = self.search("fen 7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "depth 2")
         self.assertTrue(any("score mate 1 " in line for line in lines), lines)
 
+    def test_interrupted_iteration_reports_matching_pv_and_bound(self):
+        position = ("fen r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/"
+                    "PPPP1PPP/R1BQKB1R w KQkq - 4 4")
+        lines = self.search(position, "nodes 20000")
+        report = lines[-2].split()
+        self.assertIn("lowerbound", report)
+        self.assertEqual(int(report[report.index("nodes") + 1]), 20000)
+        self.assertEqual(lines[-1].split()[1], report[report.index("pv") + 1])
+
+    def test_pv_stops_at_fifty_move_draw(self):
+        lines = self.search("fen 7k/8/8/4K3/8/8/8/3R4 w - - 96 1", "depth 8")
+        for line in lines:
+            if " pv " in line:
+                self.assertLessEqual(len(line.split(" pv ")[1].split()), 4)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
