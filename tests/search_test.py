@@ -1,0 +1,70 @@
+"""Run with: python3 tests/search_test.py build/Knightrider."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import threading
+import unittest
+
+
+class SearchTest(unittest.TestCase):
+    def search(self, position, limits):
+        with subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True) as proc:
+            timer = threading.Timer(5, proc.kill)
+            timer.start()
+            try:
+                proc.stdin.write(f"position {position}\ngo {limits}\n")
+                proc.stdin.flush()
+                lines = []
+                for line in proc.stdout:
+                    lines.append(line.strip())
+                    if line.startswith("bestmove "):
+                        break
+                if proc.poll() is None:
+                    proc.stdin.write("quit\n")
+                    proc.stdin.flush()
+                proc.wait(timeout=5)
+                self.assertEqual(proc.returncode, 0, proc.stderr.read())
+                self.assertTrue(lines[-1].startswith("bestmove "), lines)
+                return lines
+            finally:
+                timer.cancel()
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+
+    def test_completed_depth_reports_statistics_and_pv(self):
+        lines = self.search("startpos", "depth 3")
+        reports = [line.split() for line in lines if line.startswith("info depth ")]
+        self.assertEqual([int(row[2]) for row in reports], [1, 2, 3])
+        previous_nodes = 0
+        for row in reports:
+            self.assertEqual(row[3:5], ["score", "cp"])
+            int(row[5])
+            nodes, elapsed, nps = (int(row[row.index(key) + 1]) for key in ("nodes", "time", "nps"))
+            self.assertGreater(nodes, previous_nodes)
+            self.assertGreaterEqual(elapsed, 0)
+            self.assertEqual(nps, nodes * 1000 // max(1, elapsed))
+            pv = row[row.index("pv") + 1:]
+            self.assertTrue(pv)
+            # The engine validates the entire emitted line when replayed as UCI moves.
+            replay = subprocess.run([str(BINARY)], input="debug on\nposition startpos moves " +
+                                    " ".join(pv) + "\nisready\nquit\n", text=True,
+                                    capture_output=True, timeout=5)
+            self.assertEqual(replay.returncode, 0)
+            self.assertNotIn("illegal", replay.stdout)
+            previous_nodes = nodes
+        self.assertEqual(lines[-1].split()[1], reports[-1][reports[-1].index("pv") + 1])
+
+    def test_mate_score(self):
+        lines = self.search("fen 7k/5Q2/6K1/8/8/8/8/8 w - - 0 1", "depth 2")
+        self.assertTrue(any("score mate 1 " in line for line in lines), lines)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    BINARY = parser.parse_args().binary.resolve()
+    unittest.main(argv=[__file__])

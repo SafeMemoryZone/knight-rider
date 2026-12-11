@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <sstream>
 
 #include "eval.hpp"
 
@@ -175,6 +176,7 @@ Move Engine::fetchBestMove() {
 }
 
 void Engine::rootNegamax(const GoLimits &limits) {
+	const auto searchStart = std::chrono::steady_clock::now();
 	MoveList legalMoves =
 	    limits.searchMoves.size() > 0 ? limits.searchMoves : gen.generateLegalMoves();
 
@@ -248,6 +250,35 @@ void Engine::rootNegamax(const GoLimits &limits) {
 		// only store TT_EXACT after a fully completed iteration
 		const Score storedScore = scoreToTT(bestChildScore, searchPos.ply);
 		searchTt->store(searchPos.hash, depth, storedScore, TT_EXACT, bestMoveFound);
+
+		Position pvPos = searchPos;
+		MoveGenerator pvGen(&pvPos);
+		Move pvMove = bestMoveFound;
+		std::ostringstream pv;
+		for (int ply = 0; ply < depth; ++ply) {
+			MoveList moves = pvGen.generateLegalMoves();
+			bool legal = false;
+			for (const Move move : moves) {
+				if (move == pvMove) { legal = true; break; }
+			}
+			if (!legal) break;
+			pv << ' ' << pvMove.toLan();
+			pvPos.makeMove(pvMove);
+			if (pvPos.isRepetition()) break;
+			TTEntry pvEntry;
+			if (!searchTt->probe(pvPos.hash, pvEntry)) break;
+			pvMove = pvEntry.bestMove;
+		}
+		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+		    std::chrono::steady_clock::now() - searchStart).count();
+		const auto nps = nodesSearched * 1000 / static_cast<uint64_t>(std::max<int64_t>(1, elapsed));
+		const bool mate = bestChildScore > MATE_THRESHOLD || bestChildScore < -MATE_THRESHOLD;
+		const Score reportedScore = mate
+		    ? (bestChildScore > 0 ? (-MATED_SCORE - bestChildScore + 1) / 2
+		                          : -(-MATED_SCORE + bestChildScore + 1) / 2)
+		    : bestChildScore;
+		printSafe("info depth ", depth, " score ", mate ? "mate " : "cp ", reportedScore,
+		          " nodes ", nodesSearched, " time ", elapsed, " nps ", nps, " pv", pv.str());
 
 		// simple move ordering
 		std::stable_sort(childScores.begin(), childScores.end(),

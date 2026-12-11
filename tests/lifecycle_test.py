@@ -61,7 +61,8 @@ class LifecycleTest(unittest.TestCase):
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True) as proc:
             lines = queue.Queue()
-            reader = threading.Thread(target=lambda: [lines.put(line) for line in proc.stdout])
+            reader = threading.Thread(target=lambda: [lines.put(line) for line in proc.stdout
+                                                      if not line.startswith("info ")])
             reader.start()
             try:
                 proc.stdin.write(f"position startpos\ngo ponder {limits}\nisready\n")
